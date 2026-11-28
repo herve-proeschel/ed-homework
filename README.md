@@ -97,9 +97,9 @@ $bytes = [IO.File]::ReadAllBytes('.\ed-homework-release.keystore')
 [Convert]::ToBase64String($bytes) | Set-Clipboard
 ```
 
-Le numéro `versionCode` publié est le numéro d'exécution GitHub Actions, donc il augmente automatiquement pour chaque build du workflow. Après avoir configuré la clé, désinstallez et réinstallez une seule fois l'ancien APK s'il a été signé avec une autre clé (par exemple l'ancienne clé de débogage locale). Les installations suivantes conservent les données locales de la WebView et se font par-dessus l'application existante.
+Le numéro `versionCode` publié est le numéro d'exécution GitHub Actions, donc il augmente automatiquement pour chaque build du workflow. Le workflow refuse désormais de publier un APK si la signature persistante n'est pas configurée ; cela évite de distribuer une version que les installations précédentes ne pourraient pas remplacer. Après avoir configuré la clé, désinstallez et réinstallez une seule fois l'ancien APK s'il a été signé avec une autre clé (notamment les versions déjà publiées avec une clé de débogage GitHub éphémère). Les installations suivantes conservent les données locales de la WebView et se font par-dessus l'application existante.
 
-Si une notification indique qu'une mise à jour est disponible mais qu'Android affiche ensuite **Application non installée**, vérifiez en priorité que les quatre secrets de signature persistante sont configurés dans GitHub. Sans eux, chaque runner GitHub peut signer l'APK avec une clé de débogage différente ; la détection fonctionne alors, mais Android refuse le remplacement.
+Si une notification indique qu'une mise à jour est disponible mais qu'Android affiche ensuite **Application non installée**, l'APK actuellement installé a probablement été signé avec une autre clé. Configurez les quatre secrets de signature persistante, désinstallez l'ancienne APK, puis installez une fois la nouvelle APK publiée. La détection des mises à jour fonctionnera ensuite normalement ; sans ces secrets, chaque runner GitHub peut signer l'APK avec une clé différente et Android refuse le remplacement.
 
 ### Google Password Manager et reconnexion
 

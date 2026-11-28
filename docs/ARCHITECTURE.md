@@ -184,9 +184,9 @@ Les fichiers publiés sont `site/index.html`, `site/app-icon.svg`,
 permettre les mises à jour par-dessus une installation existante, la signature
 persistante est fournie par les secrets GitHub `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`.
-Le workflow conserve un build debug non signé par cette clé si ces secrets ne
-sont pas configurés ; dans ce cas, une réinstallation complète peut être
-nécessaire lorsque la clé de débogage change.
+Le workflow refuse de publier si ces secrets ne sont pas configurés. Les APK
+déjà installés avec une ancienne clé de débogage doivent être désinstallés une
+fois avant l'installation de la première version signée avec la clé persistante.
 
 ## 6. Vérification avant publication
 
