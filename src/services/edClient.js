@@ -1,4 +1,5 @@
 import { buildDocumentEndpoint } from '../utils/homeworkDocuments';
+import { requestNative } from './nativeTransport';
 
 const PROXY_BASE_URL = import.meta.env.VITE_PROXY_BASE_URL;
 const ED_VERSION = '4.103.0';
@@ -91,7 +92,7 @@ export class EdClient {
   }
 
   async request(endpoint, method = 'POST', payload = {}, withToken = true) {
-    if (!PROXY_BASE_URL) {
+    if (!PROXY_BASE_URL && import.meta.env.MODE !== 'android') {
       throw new Error('VITE_PROXY_BASE_URL est obligatoire pour contacter le proxy');
     }
 
@@ -100,7 +101,9 @@ export class EdClient {
     const endpointWithVersion = cleanEndpoint.includes('v=')
       ? cleanEndpoint
       : `${cleanEndpoint}${separator}v=${ED_VERSION}`;
-    const url = `${PROXY_BASE_URL}/${endpointWithVersion}`;
+    const url = import.meta.env.MODE === 'android'
+      ? `/${endpointWithVersion}`
+      : `${PROXY_BASE_URL}/${endpointWithVersion}`;
 
     const headers = {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -123,7 +126,7 @@ export class EdClient {
     const bodyParam = new URLSearchParams();
     bodyParam.append('data', JSON.stringify(payload));
 
-    const response = await fetch(url, {
+    const response = await (import.meta.env.MODE === 'android' ? requestNative : fetch)(url, {
       method,
       headers,
       body: method === 'POST' ? bodyParam.toString() : undefined,
@@ -180,7 +183,7 @@ export class EdClient {
   }
 
   async initGtk() {
-    if (!PROXY_BASE_URL) {
+    if (!PROXY_BASE_URL && import.meta.env.MODE !== 'android') {
       throw new Error('VITE_PROXY_BASE_URL est obligatoire pour contacter le proxy');
     }
 
@@ -189,11 +192,16 @@ export class EdClient {
     this.savedGtk = '';
     this.rawCookies = '';
 
-    const gtkUrl = `${PROXY_BASE_URL}/v3/login.awp?gtk=1&v=${ED_VERSION}`;
-    const gtkRes = await fetch(gtkUrl, {
+    const gtkUrl = `${import.meta.env.MODE === 'android' ? '' : PROXY_BASE_URL}/v3/login.awp?gtk=1&v=${ED_VERSION}`;
+    const gtkRes = await (import.meta.env.MODE === 'android' ? requestNative : fetch)(gtkUrl, {
       method: 'GET',
       headers: { Accept: 'application/json, text/plain, */*' },
     });
+
+    const gtkJson = await parseJsonResponse(gtkRes);
+    if (!gtkRes.ok) {
+      throw new Error(gtkJson?.message || gtkJson?.error || `Initialisation de session impossible (${gtkRes.status}).`);
+    }
 
     const returnedCookies = gtkRes.headers.get('x-all-cookies') || '';
     if (returnedCookies) {
@@ -204,7 +212,6 @@ export class EdClient {
       }
     }
 
-    const gtkJson = await parseJsonResponse(gtkRes);
     if (gtkJson && gtkJson.data && gtkJson.data.token) {
       this.savedGtk = gtkJson.data.token;
     }

@@ -1,6 +1,6 @@
 # ed-homework
 
-Application React autonome (SPA 100 % client-side) construite avec **Vite**, installable comme PWA et déployable sur un hébergement statique comme **GitHub Pages**.
+Application React autonome (SPA 100 % client-side) construite avec **Vite**, installable comme PWA sur le web et intégrée dans une application Android native pour le déploiement mobile standard. La version web peut être déployée sur un hébergement statique comme **GitHub Pages**.
 
 Elle permet de se connecter à la plateforme **ÉcoleDirecte** (compte parent ou élève), de gérer la validation 2FA, de choisir un profil élève, de consulter les devoirs, l'emploi du temps, les notes et les messages reçus, puis d'imprimer les devoirs et l'emploi du temps ou de les exporter au format papier ou PDF.
 
@@ -8,7 +8,7 @@ Elle permet de se connecter à la plateforme **ÉcoleDirecte** (compte parent ou
 
 ## Fonctionnalités
 
-* **Authentification ÉcoleDirecte :** Connexion via le relais Cloudflare vers l'API privée (`/v3/login.awp`) avec prise en charge du flux de validation de sécurité (MFA / 2FA et QCM).
+* **Authentification ÉcoleDirecte :** l'application Android native contacte directement l'API privée (`/v3/login.awp`) depuis le téléphone, avec prise en charge du flux de validation de sécurité (MFA / 2FA et QCM). La version web conserve le relais Cloudflare pour le navigateur.
 * **Persistance de session locale :** Sauvegarde de l'état de session dans `sessionStorage` pour éviter de se réauthentifier à chaque ouverture. L'identifiant et la validation 2FA mémorisée sont conservés séparément dans `localStorage`.
 * **Support multi-profils (Comptes Famille & Élèves) :**
   * Extraction des profils depuis les comptes directs ou les profils famille.
@@ -18,7 +18,7 @@ Elle permet de se connecter à la plateforme **ÉcoleDirecte** (compte parent ou
   * Chaque glissement vers le bas dans la vue récupère une semaine supplémentaire vers le passé.
   * Filtre par matière avec récupération à la demande des devoirs des 30 derniers jours.
   * Décodage automatique du descriptif des devoirs (données Base64 + assainissement HTML).
-  * Affichage des documents associés aux consignes et au contenu de séance via le relais Cloudflare.
+  * Affichage des documents associés aux consignes et au contenu de séance via le transport disponible (natif Android ou relais web).
   * Statut d'avancement (fait / à faire).
 * **Consultation de l'emploi du temps :**
   * Navigation directe vers les devoirs, l'emploi du temps et les notes depuis le menu d'options, ou bascule entre les vues en cliquant sur le titre (hors messages).
@@ -36,7 +36,7 @@ Elle permet de se connecter à la plateforme **ÉcoleDirecte** (compte parent ou
   * Liste des messages reçus (100 maximum, du plus récent au plus ancien) au style Material Design : avatar avec l'initiale de l'expéditeur, expéditeur, objet, date, et trombone lorsqu'une pièce jointe existe. Les messages non lus sont en gras.
   * Bouton loupe pour filtrer les messages : une zone de recherche s'ouvre et la liste est filtrée côté ÉcoleDirecte (paramètre `query`) après une courte pause de saisie.
   * Un clic déplie la carte avec une animation et charge le contenu du message, mis en cache pour la session.
-  * Les pièces jointes sont affichées sous forme de puces et se téléchargent via le relais Cloudflare, comme les documents des devoirs.
+  * Les pièces jointes sont affichées sous forme de puces et se téléchargent via le transport réseau de la cible (client natif Android ou relais web).
   * Pas d'impression pour cette vue.
 * **Export & Impression PDF instantanés :**
   * Bouton dédié pour imprimer les devoirs ou l'emploi du temps téléchargé.
@@ -63,8 +63,18 @@ Captures portrait au format 1080 × 2160, réalisées dans l'interface mobile de
 
 ## Architecture & Contraintes Techniques
 
-### 1. Relais Cloudflare et CORS
-L'API privée d'ÉcoleDirecte ne permet pas les appels directs depuis le navigateur. L'application utilise le Worker défini par la variable d'environnement `VITE_PROXY_BASE_URL` :
+### 1. Déploiements et transports réseau
+
+Le projet possède deux cibles :
+
+| Cible | Commande principale | Transport vers ÉcoleDirecte |
+| --- | --- | --- |
+| Android standard | `npm run android:debug` | Client réseau natif dans l'APK, sans Worker |
+| Web/PWA | `npm run build` | Worker Cloudflare défini par `VITE_PROXY_BASE_URL` |
+
+#### Version web : relais Cloudflare et CORS
+
+L'API privée d'ÉcoleDirecte ne permet pas les appels directs depuis le navigateur. La version web utilise le Worker défini par la variable d'environnement `VITE_PROXY_BASE_URL` :
 
 ```text
 https://ed-cors-proxy.herve-proeschel.workers.dev
@@ -72,9 +82,43 @@ https://ed-cors-proxy.herve-proeschel.workers.dev
 
 Le Worker relaie les requêtes vers `https://api.ecoledirecte.com`, ajoute les en-têtes attendus par ÉcoleDirecte et expose au navigateur les en-têtes de session (`X-Token`, `2fa-token`, `x-all-cookies`). Il répond également aux préflights `OPTIONS`.
 
-Il n'y a actuellement **aucun proxy Vite local** ni backend exécuté avec le frontend : le même Worker est utilisé en développement et en production.
+Il n'y a actuellement **aucun proxy Vite local** ni backend exécuté avec le frontend web : le même Worker est utilisé en développement et en production web.
+
+#### Version Android standard sans Worker
+
+L'APK Android standard embarque l'interface et contacte directement l'API depuis le téléphone par un client natif. Il ne dépend pas du Worker Cloudflare. Il nécessite Android 6.0 (API 23) ou une version ultérieure et une connexion Internet. La connexion à l'API privée et la double authentification dépendent toujours de l'accès réseau de l'appareil ; les conditions d'accès d'ÉcoleDirecte doivent être respectées.
+
+Le module Gradle `:app` est le module Android standard ; il utilise les sources natives de `android/native` et construit automatiquement l'interface web en mode `android`. Le build de débogage utilise l'identifiant `eu.proeschel.ed.homework.debug`, ce qui permet de l'installer à côté d'une version de production.
+
+Les appels ÉcoleDirecte sont limités à des routes prédéfinies en HTTPS, sans journalisation des identifiants ; les documents téléchargés sont limités à 20 Mio et enregistrés à l'emplacement choisi dans Android. L'impression utilise la boîte de dialogue Android. Cette version ne fournit ni mises à jour automatiques ni service worker.
 
 ### 2. Format des requêtes ÉcoleDirecte
+
+Les deux cibles utilisent le même format d'API :
+
+```powershell
+cd android
+.\gradlew.bat :app:assembleDebug
+```
+
+Le résultat est `android/native/build/outputs/apk/debug/app-debug.apk`. Il utilise l'icône Cahier de Texte et conserve le nom produit de l'application ; le suffixe `-debug` n'est présent que dans la version Android interne.
+
+Si un téléphone est connecté avec le débogage USB autorisé, l'installation peut être faite directement depuis le projet :
+
+```powershell
+npm run android:install
+```
+
+Sinon, copiez l'APK sur le téléphone, ouvrez-le depuis le gestionnaire de fichiers et autorisez, si Android le demande, l'installation depuis cette source. Le système peut avertir que l'application n'a pas été installée depuis le Play Store.
+
+Pour produire l'APK de production non signé :
+
+```powershell
+npm run android:release
+```
+
+Le fichier généré est `android/native/build/outputs/apk/release/app-release-unsigned.apk`. Une signature de production est nécessaire avant une distribution à d'autres utilisateurs.
+
 * Les requêtes vers l'API sont émises en `POST` avec le payload sérialisé au format form-urlencoded : `data={"identifiant":"...","motdepasse":"..."}`.
 * Les requêtes authentifiées véhiculent l'en-tête `X-Token`.
 * Les messages utilisent `POST /v3/eleves/{eleveId}/messages.awp?verbe=get&typeRecuperation=received&...` pour la liste et `POST /v3/eleves/{eleveId}/messages/{messageId}.awp?verbe=get&mode=destinataire` pour le détail. Les pièces jointes se téléchargent avec `GET /v3/telechargement.awp` (`leTypeDeFichier=PIECE_JOINTE`).
@@ -108,7 +152,7 @@ npm run preview
 
 Le build accepte `VITE_BASE_URL` pour définir le chemin de base d'un déploiement statique. Sans cette variable, la base est `/`. Il nécessite aussi `VITE_PROXY_BASE_URL`, disponible dans `.env.example` pour le développement local. Le plugin `vite-plugin-pwa` génère `dist/sw.js` et `dist/manifest.webmanifest`, précache les fichiers statiques présents dans `dist` et traite les requêtes GET/POST vers le proxy en `NetworkOnly` : aucune donnée de session ou réponse ÉcoleDirecte n'est mise en cache.
 
-### Déployer le proxy Cloudflare
+### Déployer le proxy Cloudflare pour la version web
 
 Le Worker défini dans `cloudflare.js` est déployé par le workflow GitHub Actions **Deploy Cloudflare Worker**. Le workflow se déclenche automatiquement sur `main` ou `master` lorsqu'un push modifie `cloudflare.js`, `wrangler.toml` ou le workflow lui-même. Il reste également lançable manuellement.
 
@@ -144,21 +188,21 @@ Les deux bindings limitent les connexions et les validations 2FA à 5 tentatives
 
 ## Stockage et sécurité
 
-* `sessionStorage.ed_session` contient le token actif, le token 2FA, GTK, les cookies réduits, l'élève sélectionné, la liste des élèves et le nom affiché.
-* `localStorage.ed_user` contient uniquement l'identifiant utilisé pour préremplir le formulaire.
-* `localStorage.ed_fa` contient la réponse de validation 2FA mémorisée.
-* Le mot de passe reste uniquement dans l'état React pendant la session de la page et n'est pas écrit dans le stockage du navigateur.
+* Sur le web, `sessionStorage.ed_session` contient le token actif, le token 2FA, GTK, les cookies réduits, l'élève sélectionné, la liste des élèves et le nom affiché.
+* Sur le web, `localStorage.ed_user` contient uniquement l'identifiant utilisé pour préremplir le formulaire.
+* Sur le web, `localStorage.ed_fa` contient la réponse de validation 2FA mémorisée.
+* Le mot de passe reste uniquement dans l'état React pendant la session et n'est pas écrit dans le stockage local.
 
-Le Worker ne contient pas de base de données et ne persiste pas la session. La déconnexion et l'expiration de session suppriment les données de session locales. Les appels API et les réponses privées ne sont pas mis en cache par le service worker.
+Dans l'APK Android, ces données restent dans le stockage local de la WebView et les jetons transitent seulement par le client natif en mémoire. Le Worker web ne contient pas de base de données et ne persiste pas la session. La déconnexion et l'expiration de session suppriment les données de session locales. Les appels API et les réponses privées ne sont pas mis en cache par le service worker.
 
 ## Confidentialité des données (Data privacy)
 
-Aucune donnée de l'utilisateur n'est stockée en dehors du client web. Les identifiants, tokens, cookies de session, profils élèves et devoirs sont conservés uniquement dans la mémoire de la page ou dans le `sessionStorage` et le `localStorage` du navigateur, selon le besoin décrit ci-dessus.
+Aucune donnée de l'utilisateur n'est stockée par un serveur applicatif de ce projet. Les identifiants, tokens, cookies de session, profils élèves et devoirs restent dans la mémoire de l'interface ou dans le stockage local du navigateur ou de la WebView Android, selon la cible.
 
-Le relais Cloudflare ne fait que transmettre les requêtes entre le navigateur et ÉcoleDirecte : il ne possède pas de base de données et ne persiste aucune donnée utilisateur. Les données privées ne sont pas mises en cache par l'application. Elles transitent néanmoins par ce relais et par les services d'ÉcoleDirecte nécessaires à l'authentification et à la récupération des devoirs.
+Pour la version web, le relais Cloudflare ne fait que transmettre les requêtes entre le navigateur et ÉcoleDirecte : il ne possède pas de base de données et ne persiste aucune donnée utilisateur. Les données privées ne sont pas mises en cache par l'application. Elles transitent néanmoins par ce relais et par les services d'ÉcoleDirecte nécessaires à l'authentification et à la récupération des devoirs. La version Android standard contacte directement ÉcoleDirecte depuis l'appareil.
 
 ## Limites connues
 
-Le worker ne journalise aucun mot de passe, token, cookie ni corps de requête. Les erreurs renvoyées au navigateur sont génériques afin de ne pas divulguer le détail de l'amont.
+Le Worker web ne journalise aucun mot de passe, token, cookie ni corps de requête. Les erreurs renvoyées au navigateur sont génériques afin de ne pas divulguer le détail de l'amont. Le client natif Android ne journalise pas non plus les identifiants ni les jetons.
 
-Pour la production, vérifier que `ALLOWED_ORIGINS` contient l'origine exacte affichée par GitHub Pages et configurer les deux bindings de rate limiting dans Cloudflare. Ne jamais ajouter de secret, de token Cloudflare ou de cookie dans une variable publique du frontend.
+Pour la production web, vérifier que `ALLOWED_ORIGINS` contient l'origine exacte affichée par GitHub Pages et configurer les deux bindings de rate limiting dans Cloudflare. Pour Android, signer l'APK release avant distribution. Ne jamais ajouter de secret, de token Cloudflare ou de cookie dans une variable publique du frontend.

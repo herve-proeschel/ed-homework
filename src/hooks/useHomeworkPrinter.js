@@ -190,6 +190,16 @@ export function useHomeworkPrinter() {
   const openDocument = useCallback(async (document) => {
     try {
       const blob = await clientRef.current.downloadDocument(document.id ?? document.fichierId, document.type);
+      if (import.meta.env.MODE === 'android') {
+        const reader = new FileReader();
+        const data = await new Promise((resolve, reject) => {
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Impossible de lire le document.'));
+          reader.readAsDataURL(blob);
+        });
+        window.AndroidNative.saveDocument(getHomeworkDocumentFilename(document), blob.type || 'application/octet-stream', data.split(',')[1]);
+        return;
+      }
       const objectUrl = URL.createObjectURL(blob);
       const downloadLink = window.document.createElement('a');
       downloadLink.href = objectUrl;

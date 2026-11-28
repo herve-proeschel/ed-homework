@@ -29,7 +29,7 @@ function notifyUpdateAvailable(registration) {
 }
 
 export function registerServiceWorker() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) {
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'android' || !('serviceWorker' in navigator)) {
     return;
   }
 

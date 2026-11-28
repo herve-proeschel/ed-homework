@@ -39,15 +39,17 @@ function createProxyUrlPattern(proxyOrigin) {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const basePath = resolveBase(env.VITE_BASE_URL)
+  const isAndroid = mode === 'android'
+  const basePath = isAndroid ? '/' : resolveBase(env.VITE_BASE_URL)
   const proxyOrigin = resolveProxyOrigin(env.VITE_PROXY_BASE_URL)
   const proxyUrlPattern = createProxyUrlPattern(proxyOrigin)
 
   return {
     base: basePath,
+    build: { outDir: isAndroid ? 'dist-android' : 'dist' },
     plugins: [
       react(),
-      VitePWA({
+      !isAndroid && VitePWA({
         base: basePath,
         registerType: 'prompt',
         injectRegister: false,

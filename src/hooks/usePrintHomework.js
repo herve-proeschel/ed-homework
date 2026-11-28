@@ -70,7 +70,11 @@ export function usePrintHomework({ logStatus }) {
   }
 
   const printHomework = useCallback(() => {
-    window.print();
+    if (import.meta.env.MODE === 'android') {
+      window.AndroidNative.print();
+    } else {
+      window.print();
+    }
   }, []);
 
   const afterPrint = useCallback(() => {
