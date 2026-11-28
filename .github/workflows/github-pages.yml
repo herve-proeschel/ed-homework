@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Publish Android APK to GitHub Pages
 
 on:
   push:
@@ -17,10 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: cloudflare-production
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,53 +28,51 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
 
       - name: Install dependencies
         run: npm ci
 
       - name: Validate
-        env:
-          VITE_PROXY_BASE_URL: ${{ vars.VITE_PROXY_BASE_URL }}
         run: |
-          test -n "$VITE_PROXY_BASE_URL"
           npm test
           npm run lint
-          npm run build
-
-  build:
-    runs-on: ubuntu-latest
-    environment:
-      name: cloudflare-production
-    needs: validate
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Build
-        env:
-          VITE_BASE_URL: ${{ steps.pages.outputs.base_url }}
-          VITE_PROXY_BASE_URL: ${{ vars.VITE_PROXY_BASE_URL }}
+      - name: Build Android APK
+        working-directory: android
         run: |
-          test -n "$VITE_PROXY_BASE_URL"
-          npm run build
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Prepare download page
+        run: |
+          mkdir -p site
+          cp pages/index.html site/index.html
+          cp public/app-icon.svg site/app-icon.svg
+          cp android/native/build/outputs/apk/debug/app-debug.apk site/cahier-de-texte.apk
+          touch site/.nojekyll
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
 
   deploy:
     runs-on: ubuntu-latest

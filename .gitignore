@@ -83,7 +83,6 @@ out
 dist
 dist-android
 android/native/build
-cloudflare.deploy.js
 .output
 
 # Gatsby files
