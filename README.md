@@ -75,7 +75,9 @@ Les appels ÉcoleDirecte sont limités à des routes prédéfinies en HTTPS, san
 
 ### Mise à jour depuis GitHub Pages
 
-L'APK vérifie `update.json` sur `https://devoirs.ed.proeschel.eu/` au démarrage. Lorsqu'une version plus récente est publiée, l'application propose de la télécharger, puis ouvre l'installateur Android. Android demande toujours une confirmation pour une application installée hors du Play Store ; une installation silencieuse n'est pas autorisée pour une application ordinaire.
+L'APK vérifie `update.json` sur `https://devoirs.ed.proeschel.eu/` au démarrage. Le résultat est visible sous forme de notification Android : l'application indique si elle est à jour, si une vérification n'a pas pu aboutir ou si une nouvelle version est disponible. La version installée et le bouton **Vérifier les mises à jour** sont également disponibles dans **Menu > À propos**.
+
+Lorsqu'une version plus récente est publiée, l'application propose de la télécharger. Une notification confirme ensuite la fin du téléchargement et l'installateur Android s'ouvre ; il faut confirmer l'installation dans cette fenêtre. Après le retour dans l'application, une notification indique si la nouvelle version a bien été installée. Android demande toujours une confirmation pour une application installée hors du Play Store ; une installation silencieuse n'est pas autorisée pour une application ordinaire.
 
 Pour que l'installation remplace l'APK existant au lieu d'échouer avec une erreur de signature, toutes les versions doivent utiliser le même certificat. Le workflow accepte une clé persistante via les secrets GitHub suivants :
 
@@ -94,6 +96,8 @@ $bytes = [IO.File]::ReadAllBytes('.\ed-homework-release.keystore')
 ```
 
 Le numéro `versionCode` publié est le numéro d'exécution GitHub Actions, donc il augmente automatiquement pour chaque build du workflow. Après avoir configuré la clé, désinstallez et réinstallez une seule fois l'ancien APK s'il a été signé avec une autre clé (par exemple l'ancienne clé de débogage locale). Les installations suivantes conservent les données locales de la WebView et se font par-dessus l'application existante.
+
+Si une notification indique qu'une mise à jour est disponible mais qu'Android affiche ensuite **Application non installée**, vérifiez en priorité que les quatre secrets de signature persistante sont configurés dans GitHub. Sans eux, chaque runner GitHub peut signer l'APK avec une clé de débogage différente ; la détection fonctionne alors, mais Android refuse le remplacement.
 
 ### Google Password Manager et reconnexion
 

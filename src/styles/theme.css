@@ -207,6 +207,28 @@
   line-height: 1.4;
 }
 
+.theme-menu-update-button {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--menu-accent);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-menu-update-button:hover,
+.theme-menu-update-button:focus-visible {
+  color: var(--menu-accent);
+  text-decoration: underline;
+}
+
 .theme-menu-about a {
   color: var(--menu-accent);
   font-size: 0.8rem;

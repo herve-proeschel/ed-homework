@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
@@ -72,6 +73,9 @@ public class MainActivity extends Activity {
     private boolean updateReceiverRegistered;
     private UpdateInfo pendingUpdate;
     private boolean updateDialogVisible;
+    private final AtomicBoolean updateCheckInProgress = new AtomicBoolean();
+    private int updateDownloadVersionCode = -1;
+    private int pendingInstallVersionCode = -1;
 
     private static final class UpdateInfo {
         private final int versionCode;
@@ -161,7 +165,7 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl(APP_URL);
-        checkForUpdate();
+        checkForUpdate(true);
     }
 
     private static WebResourceResponse emptyResponse(int status, String reason) {
@@ -169,16 +173,37 @@ public class MainActivity extends Activity {
             new HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
     }
 
-    private void checkForUpdate() {
+    private void checkForUpdate(boolean notifyUser) {
+        if (!updateCheckInProgress.compareAndSet(false, true)) {
+            if (notifyUser) {
+                runOnUiThread(() -> showUpdateToast(
+                    "La vérification des mises à jour est déjà en cours.", Toast.LENGTH_SHORT));
+            }
+            return;
+        }
         executor.execute(() -> {
             try {
-                UpdateInfo update = parseUpdateManifest(fetchUpdateManifest());
-                if (update != null) {
-                    runOnUiThread(() -> showUpdateDialog(update));
-                }
+                PackageInfo installedPackage = getInstalledPackageInfo();
+                UpdateInfo update = parseUpdateManifest(fetchUpdateManifest(), installedPackage);
+                runOnUiThread(() -> {
+                    updateCheckInProgress.set(false);
+                    if (update != null) {
+                        showUpdateDialog(update);
+                    } else if (notifyUser) {
+                        showUpdateToast(
+                            "Application à jour (" + getDisplayVersion(installedPackage) + ").",
+                            Toast.LENGTH_SHORT);
+                    }
+                });
             } catch (IOException | JSONException | java.net.URISyntaxException
                      | PackageManager.NameNotFoundException error) {
+                updateCheckInProgress.set(false);
                 Log.w(TAG, "Update check failed.", error);
+                if (notifyUser) {
+                    runOnUiThread(() -> showUpdateToast(
+                        "Impossible de vérifier les mises à jour. Vérifiez la connexion.",
+                        Toast.LENGTH_LONG));
+                }
             }
         });
     }
@@ -213,11 +238,13 @@ public class MainActivity extends Activity {
         }
     }
 
-    private UpdateInfo parseUpdateManifest(JSONObject manifest)
-        throws JSONException, java.net.URISyntaxException, PackageManager.NameNotFoundException {
-        if (!getPackageName().equals(manifest.getString("packageName"))) return null;
+    private UpdateInfo parseUpdateManifest(JSONObject manifest, PackageInfo installedPackage)
+        throws JSONException, java.net.URISyntaxException {
+        if (!getPackageName().equals(manifest.optString("packageName"))) {
+            throw new JSONException("Update manifest package mismatch.");
+        }
         int versionCode = manifest.getInt("versionCode");
-        if (versionCode <= getInstalledVersionCode()) return null;
+        if (versionCode <= getPackageVersionCode(installedPackage)) return null;
 
         URI manifestUri = new URI(UPDATE_MANIFEST_URL);
         URI apkUri = manifestUri.resolve(new URI(manifest.getString("apkUrl")));
@@ -232,12 +259,32 @@ public class MainActivity extends Activity {
         return new UpdateInfo(versionCode, versionName, Uri.parse(apkUri.toString()));
     }
 
-    private int getInstalledVersionCode() throws PackageManager.NameNotFoundException {
-        PackageInfo packageInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+    private PackageInfo getInstalledPackageInfo() throws PackageManager.NameNotFoundException {
+        return getPackageManager().getPackageInfo(getPackageName(), 0);
+    }
+
+    private int getPackageVersionCode(PackageInfo packageInfo) {
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             return (int) packageInfo.getLongVersionCode();
         }
         return packageInfo.versionCode;
+    }
+
+    private int getInstalledVersionCode() throws PackageManager.NameNotFoundException {
+        return getPackageVersionCode(getInstalledPackageInfo());
+    }
+
+    private String getDisplayVersion(PackageInfo packageInfo) {
+        if (packageInfo.versionName != null && !packageInfo.versionName.isEmpty()) {
+            return packageInfo.versionName;
+        }
+        return Integer.toString(getPackageVersionCode(packageInfo));
+    }
+
+    private void showUpdateToast(String message, int duration) {
+        if (!isFinishing() && !isDestroyed()) {
+            Toast.makeText(this, message, duration).show();
+        }
     }
 
     private void showUpdateDialog(UpdateInfo update) {
@@ -295,11 +342,13 @@ public class MainActivity extends Activity {
             request.setDestinationInExternalFilesDir(
                 this, Environment.DIRECTORY_DOWNLOADS, "cahier-de-texte-" + update.versionCode + ".apk");
             updateDownloadId = manager.enqueue(request);
+            updateDownloadVersionCode = update.versionCode;
             pendingUpdate = null;
-            Toast.makeText(this, "Téléchargement de la mise à jour démarré.", Toast.LENGTH_SHORT).show();
+            showUpdateToast("Téléchargement de la mise à jour démarré.", Toast.LENGTH_SHORT);
         } catch (IllegalArgumentException | SecurityException | IllegalStateException error) {
             unregisterUpdateReceiver();
-            Toast.makeText(this, "Impossible de télécharger la mise à jour.", Toast.LENGTH_LONG).show();
+            updateDownloadVersionCode = -1;
+            showUpdateToast("Impossible de télécharger la mise à jour.", Toast.LENGTH_LONG);
             Log.w(TAG, "Update download failed.", error);
         }
     }
@@ -338,21 +387,28 @@ public class MainActivity extends Activity {
         }
         updateDownloadId = -1;
         unregisterUpdateReceiver();
+        int downloadedVersionCode = updateDownloadVersionCode;
+        updateDownloadVersionCode = -1;
         if (status != DownloadManager.STATUS_SUCCESSFUL || apkUri == null) {
-            Toast.makeText(this, "Le téléchargement de la mise à jour a échoué.", Toast.LENGTH_LONG).show();
+            showUpdateToast("Le téléchargement de la mise à jour a échoué.", Toast.LENGTH_LONG);
             return;
         }
-        installDownloadedApk(apkUri);
+        showUpdateToast(
+            "Téléchargement terminé. Confirmez maintenant l'installation.",
+            Toast.LENGTH_LONG);
+        installDownloadedApk(apkUri, downloadedVersionCode);
     }
 
-    private void installDownloadedApk(Uri apkUri) {
+    private void installDownloadedApk(Uri apkUri, int versionCode) {
         Intent installer = new Intent(Intent.ACTION_VIEW);
         installer.setDataAndType(apkUri, APK_MIME);
         installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        pendingInstallVersionCode = versionCode;
         try {
             startActivity(installer);
         } catch (ActivityNotFoundException error) {
-            Toast.makeText(this, "Aucun installateur APK disponible.", Toast.LENGTH_LONG).show();
+            pendingInstallVersionCode = -1;
+            showUpdateToast("Aucun installateur APK disponible.", Toast.LENGTH_LONG);
             Log.w(TAG, "APK installer unavailable.", error);
         }
     }
@@ -394,6 +450,21 @@ public class MainActivity extends Activity {
                 AutofillManager manager = (AutofillManager) getSystemService("autofill");
                 if (manager != null) manager.commit();
             });
+        }
+
+        @JavascriptInterface
+        public String getVersionName() {
+            try {
+                return getDisplayVersion(getInstalledPackageInfo());
+            } catch (PackageManager.NameNotFoundException error) {
+                Log.w(TAG, "Unable to read installed app version.", error);
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void checkForUpdate() {
+            MainActivity.this.checkForUpdate(true);
         }
 
         @JavascriptInterface
@@ -504,6 +575,18 @@ public class MainActivity extends Activity {
             UpdateInfo update = pendingUpdate;
             pendingUpdate = null;
             enqueueUpdate(update);
+        }
+        if (pendingInstallVersionCode == -1) return;
+        int expectedVersionCode = pendingInstallVersionCode;
+        pendingInstallVersionCode = -1;
+        try {
+            if (getInstalledVersionCode() >= expectedVersionCode) {
+                showUpdateToast("Mise à jour installée.", Toast.LENGTH_LONG);
+            } else {
+                showUpdateToast("Installation de la mise à jour annulée.", Toast.LENGTH_LONG);
+            }
+        } catch (PackageManager.NameNotFoundException error) {
+            Log.w(TAG, "Unable to verify installed update.", error);
         }
     }
 

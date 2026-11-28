@@ -154,9 +154,13 @@ il doit être signé avant une distribution durable.
 
 Au démarrage, l'activité native vérifie `https://devoirs.ed.proeschel.eu/update.json`.
 Une version plus récente est téléchargée avec `DownloadManager`, puis
-l'installateur Android est ouvert avec une confirmation utilisateur. Les APK
-doivent conserver le même certificat et augmenter leur `versionCode`; le
-workflow utilise le numéro d'exécution GitHub comme version.
+l'installateur Android est ouvert avec une confirmation utilisateur. Le résultat
+de la vérification est affiché par une notification Android ; la version
+installée et une vérification manuelle sont aussi accessibles depuis le menu
+**À propos**. Après le retour depuis l'installateur, l'activité indique si la
+version attendue est effectivement installée. Les APK doivent conserver le
+même certificat et augmenter leur `versionCode`; le workflow utilise le numéro
+d'exécution GitHub comme version.
 
 Le formulaire de connexion expose les champs `username` et
 `current-password` à l'Autofill Android. Après une authentification réussie,

@@ -41,8 +41,16 @@ function getSystemTheme() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+function getAndroidAppVersion() {
+  if (import.meta.env.MODE !== 'android' || typeof window.AndroidNative?.getVersionName !== 'function') {
+    return '';
+  }
+  return window.AndroidNative.getVersionName();
+}
+
 export default function ThemeMenu({ viewMode, onSelectView, title, eleveModal, onSelectEleve }) {
   const [theme, setTheme] = useState(getStoredTheme);
+  const [appVersion] = useState(getAndroidAppVersion);
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
   const triggerRef = useRef(null);
@@ -121,6 +129,10 @@ export default function ThemeMenu({ viewMode, onSelectView, title, eleveModal, o
 
   const hasMultipleEleves = (eleveModal?.eleves?.length || 0) > 1;
   const eleveCount = (hasMultipleEleves ? eleveModal.eleves.length : 0) + 1;
+  const updateMenuItemIndex = eleveCount + VIEW_OPTIONS.length + THEME_OPTIONS.length;
+  const canCheckForUpdates = Boolean(
+    appVersion && typeof window.AndroidNative?.checkForUpdate === 'function',
+  );
 
   return (
     <div className="theme-menu" ref={menuRef}>
@@ -228,6 +240,21 @@ export default function ThemeMenu({ viewMode, onSelectView, title, eleveModal, o
           <section className="theme-menu-about" aria-labelledby="theme-menu-about-title">
             <h2 className="theme-menu-section-title" id="theme-menu-about-title">À propos</h2>
             <p>Cahier de Texte permet de consulter et d'imprimer les devoirs à venir depuis ÉcoleDirecte.</p>
+            {appVersion && <p>Version installée : {appVersion}</p>}
+            {canCheckForUpdates && (
+              <button
+                type="button"
+                className="theme-menu-update-button"
+                role="menuitem"
+                ref={(element) => { menuItemRefs.current[updateMenuItemIndex] = element; }}
+                onClick={() => {
+                  window.AndroidNative.checkForUpdate();
+                  closeMenu(true);
+                }}
+              >
+                Vérifier les mises à jour
+              </button>
+            )}
             <a
               href="https://github.com/herve-proeschel/ed-homework"
               target="_blank"
