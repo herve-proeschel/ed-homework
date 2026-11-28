@@ -1,10 +1,17 @@
 export default function LoginForm({ username, setUsername, password, setPassword, onSubmit, busy }) {
   return (
-    <>
+    <form
+      autoComplete="on"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) onSubmit();
+      }}
+    >
       <div className="form-group">
         <input
           type="text"
           id="username"
+          name="username"
           placeholder=" "
           autoComplete="username"
           value={username}
@@ -17,6 +24,7 @@ export default function LoginForm({ username, setUsername, password, setPassword
         <input
           type="password"
           id="password"
+          name="password"
           placeholder=" "
           autoComplete="current-password"
           value={password}
@@ -25,9 +33,9 @@ export default function LoginForm({ username, setUsername, password, setPassword
         <label htmlFor="password">Mot de passe</label>
       </div>
 
-      <button type="button" className="main-btn" onClick={onSubmit} disabled={busy}>
+      <button type="submit" className="main-btn" disabled={busy}>
         Connectez vous
       </button>
-    </>
+    </form>
   );
 }

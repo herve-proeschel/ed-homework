@@ -9,6 +9,12 @@ import {
   saveFa,
 } from '../services/sessionStorage';
 
+function commitNativeAutofill() {
+  if (import.meta.env.MODE === 'android' && window.AndroidNative?.commitAutofill) {
+    window.AndroidNative.commitAutofill();
+  }
+}
+
 export function useAuthSession({
   logStatus,
   eleveListRef,
@@ -104,6 +110,7 @@ export function useAuthSession({
 
         logStatus('Reprise de l’authentification...');
         const finalLogin = await clientRef.current.login(username, password, fa);
+        commitNativeAutofill();
         qcmResolverRef.current?.resolve(finalLogin.data);
       } catch (err) {
         qcmResolverRef.current?.reject(err);
@@ -138,6 +145,7 @@ export function useAuthSession({
       throw new Error(res.message || 'Identifiant ou mot de passe invalide.');
     }
 
+    commitNativeAutofill();
     return res.data;
   }, [username, password, logStatus, askQcm]);
 

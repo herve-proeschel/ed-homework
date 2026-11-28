@@ -18,6 +18,7 @@ import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.autofill.AutofillManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebChromeClient;
@@ -96,6 +97,9 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         webView = new WebView(this);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            webView.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+        }
         webView.setOnApplyWindowInsetsListener((view, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(
@@ -380,6 +384,15 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 PrintManager manager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
                 manager.print("Cahier de Texte", webView.createPrintDocumentAdapter("Cahier de Texte"), null);
+            });
+        }
+
+        @JavascriptInterface
+        public void commitAutofill() {
+            if (android.os.Build.VERSION.SDK_INT < 26) return;
+            runOnUiThread(() -> {
+                AutofillManager manager = (AutofillManager) getSystemService("autofill");
+                if (manager != null) manager.commit();
             });
         }
 

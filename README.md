@@ -95,6 +95,12 @@ $bytes = [IO.File]::ReadAllBytes('.\ed-homework-release.keystore')
 
 Le numéro `versionCode` publié est le numéro d'exécution GitHub Actions, donc il augmente automatiquement pour chaque build du workflow. Après avoir configuré la clé, désinstallez et réinstallez une seule fois l'ancien APK s'il a été signé avec une autre clé (par exemple l'ancienne clé de débogage locale). Les installations suivantes conservent les données locales de la WebView et se font par-dessus l'application existante.
 
+### Google Password Manager et reconnexion
+
+Le formulaire de connexion utilise les attributs Android/WebView `username` et `current-password`, et l'APK autorise explicitement l'Autofill Android. Google Password Manager peut donc proposer les identifiants enregistrés et les enregistrer après une connexion réussie. Le mot de passe n'est ni copié dans le code Java ni sauvegardé dans le stockage de l'application.
+
+Sur le téléphone, vérifiez que **Google** est sélectionné comme service de remplissage automatique dans **Paramètres > Système > Langues et saisie > Service de remplissage automatique** (le chemin peut varier selon le constructeur). Lors de la première connexion, acceptez l'enregistrement proposé par Google Password Manager. Si la session ÉcoleDirecte expire, l'application peut toujours demander une action de reconnexion ; le gestionnaire remplit alors le mot de passe, mais ne peut pas empêcher l'expiration du token de session.
+
 ### 2. Format des requêtes ÉcoleDirecte
 
 Les requêtes vers l'API sont émises en `POST` avec le payload sérialisé au format form-urlencoded : `data={"identifiant":"...","motdepasse":"..."}`.

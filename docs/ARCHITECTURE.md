@@ -158,6 +158,12 @@ l'installateur Android est ouvert avec une confirmation utilisateur. Les APK
 doivent conserver le même certificat et augmenter leur `versionCode`; le
 workflow utilise le numéro d'exécution GitHub comme version.
 
+Le formulaire de connexion expose les champs `username` et
+`current-password` à l'Autofill Android. Après une authentification réussie,
+le pont natif valide le contexte Autofill afin que Google Password Manager
+puisse proposer d'enregistrer les identifiants ; aucun mot de passe n'est
+persisté par le projet.
+
 ### GitHub Pages
 
 Le workflow `.github/workflows/github-pages.yml` :
