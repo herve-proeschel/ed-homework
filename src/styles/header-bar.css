@@ -77,6 +77,10 @@
 }
 
 @media screen and (max-width: 767px) {
+  .app-topbar {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
   .app-floating-actions {
     bottom: calc(32px + env(safe-area-inset-bottom, 0px));
   }
