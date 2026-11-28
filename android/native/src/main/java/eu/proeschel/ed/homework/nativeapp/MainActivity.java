@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -101,7 +102,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        prepareSystemBars();
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(true);
         }
@@ -126,12 +127,7 @@ public class MainActivity extends Activity {
         root.addView(webView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) {
-                controller.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-            }
-        }
+        showSystemBars();
         root.requestApplyInsets();
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -588,6 +584,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        showSystemBars();
         if (pendingUpdate != null && canInstallPackages()) {
             UpdateInfo update = pendingUpdate;
             pendingUpdate = null;
@@ -605,6 +602,47 @@ public class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException error) {
             Log.w(TAG, "Unable to verify installed update.", error);
         }
+    }
+
+    private void prepareSystemBars() {
+        android.view.Window window = getWindow();
+        window.clearFlags(
+            android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+                | android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                | android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        window.addFlags(
+            android.view.WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN
+                | android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            window.setStatusBarColor(Color.WHITE);
+            window.setNavigationBarColor(Color.BLACK);
+        }
+        window.getDecorView().setSystemUiVisibility(getVisibleSystemUiFlags());
+    }
+
+    private void showSystemBars() {
+        prepareSystemBars();
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int bars = WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars();
+                controller.show(bars);
+                controller.setSystemBarsAppearance(
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+                controller.setSystemBarsAppearance(
+                    0,
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+        }
+    }
+
+    private int getVisibleSystemUiFlags() {
+        int flags = View.SYSTEM_UI_FLAG_VISIBLE;
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        }
+        return flags;
     }
 
     @Override

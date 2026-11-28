@@ -2,7 +2,7 @@ import { buildDocumentEndpoint } from '../utils/homeworkDocuments';
 import { requestNative } from './nativeTransport';
 
 const PROXY_BASE_URL = import.meta.env.VITE_PROXY_BASE_URL;
-const ED_VERSION = '4.103.0';
+const ED_VERSION = '4.104.5';
 
 export function decodeBase64Utf8(str) {
   if (!str) return '';
