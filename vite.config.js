@@ -46,7 +46,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: basePath,
-    build: { outDir: isAndroid ? 'dist-android' : 'dist' },
+    build: {
+      outDir: isAndroid ? 'dist-android' : 'dist',
+      target: isAndroid ? 'es2019' : undefined,
+    },
     plugins: [
       react(),
       !isAndroid && VitePWA({

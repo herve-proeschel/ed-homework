@@ -10,6 +10,9 @@
     "android:debug": "cd android && gradlew.bat :app:assembleDebug",
     "android:install": "cd android && gradlew.bat :app:installDebug",
     "android:release": "cd android && gradlew.bat :app:assembleRelease",
+    "android:emulator:list": "node scripts/android-emulator.mjs list",
+    "android:emulator:start": "node scripts/android-emulator.mjs start",
+    "android:emulator:install": "node scripts/android-emulator.mjs install",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"

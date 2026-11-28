@@ -154,6 +154,32 @@ npm run android:install
 
 La commande `android:install` utilise ADB et remplace l'APK sans supprimer ses données lorsque le certificat et le `versionCode` sont compatibles.
 
+### Tester dans un émulateur Android
+
+Le projet fournit des commandes qui utilisent directement les exécutables du SDK
+Android, même s'ils ne sont pas dans le `PATH` Windows. Android Studio doit être
+installé avec au moins un AVD démarré ou disponible. Le SDK est recherché dans
+`ANDROID_SDK_ROOT`, puis `ANDROID_HOME`, puis dans
+`%LOCALAPPDATA%\Android\Sdk` sous Windows.
+
+```powershell
+# Afficher les appareils virtuels disponibles
+npm run android:emulator:list
+
+# Lancer le premier AVD, ou choisir explicitement un nom
+npm run android:emulator:start
+npm run android:emulator:start -- Pixel_3a_API_30_x86
+
+# Construire, puis installer l'APK et lancer l'application dans l'emulateur
+npm run android:debug
+npm run android:emulator:install
+```
+
+La commande d'installation attend que l'émulateur ait terminé son démarrage,
+installe l'APK de débogage dans `android/native/build/outputs/apk/debug`,
+puis ouvre `MainActivity`. Le build Android cible ES2019 afin de rester
+compatible avec les WebView plus anciennes incluses dans certains AVD.
+
 ### Lancement
 
 ```bash
