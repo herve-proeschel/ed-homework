@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildDocumentEndpoint,
   escapeHtml,
@@ -8,6 +8,11 @@ import {
 } from './homeworkDocuments';
 
 describe('homework document helpers', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
   it('builds the ÉcoleDirecte document endpoint from a file id', () => {
     expect(buildDocumentEndpoint(766)).toBe(
       'v3/telechargement.awp?verbe=get&fichierId=766&leTypeDeFichier=FICHIER_CDT&v=4.103.0',
@@ -59,5 +64,15 @@ describe('homework document helpers', () => {
   it('uses a safe document title as the downloaded filename', () => {
     expect(getHomeworkDocumentFilename({ id: 766, libelle: 'Cours: chapitre 1.pdf' })).toBe('Cours_ chapitre 1.pdf');
     expect(getHomeworkDocumentFilename({ id: 766, libelle: '??' })).toBe('__');
+  });
+
+  it('creates local document links in the Android build without a proxy', async () => {
+    vi.stubEnv('MODE', 'android');
+    vi.stubEnv('VITE_PROXY_BASE_URL', '');
+    vi.resetModules();
+    const { getHomeworkDocumentUrl } = await import('./homeworkDocuments');
+    expect(getHomeworkDocumentUrl({ id: 766 })).toBe(
+      '/v3/telechargement.awp?verbe=get&fichierId=766&leTypeDeFichier=FICHIER_CDT&v=4.103.0',
+    );
   });
 });

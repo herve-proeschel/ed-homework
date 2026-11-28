@@ -1,4 +1,4 @@
-const PROXY_BASE_URL = import.meta.env.VITE_PROXY_BASE_URL;
+const PROXY_BASE_URL = import.meta.env.MODE === 'android' ? '' : import.meta.env.VITE_PROXY_BASE_URL;
 const DOCUMENT_ENDPOINT = 'v3/telechargement.awp';
 const ED_VERSION = '4.103.0';
 
@@ -83,7 +83,9 @@ export function buildDocumentEndpoint(documentId, documentType = 'FICHIER_CDT') 
 
 export function getHomeworkDocumentUrl(document) {
   const endpoint = buildDocumentEndpoint(getDocumentId(document), getDocumentType(document));
-  if (!endpoint || !PROXY_BASE_URL) return '';
+  if (!endpoint) return '';
+  if (import.meta.env.MODE === 'android') return `/${endpoint}`;
+  if (!PROXY_BASE_URL) return '';
   return `${PROXY_BASE_URL.replace(/\/+$/, '')}/${endpoint}`;
 }
 

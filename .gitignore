@@ -81,7 +81,8 @@ out
 # Nuxt.js build / generate output
 .nuxt
 dist
-cloudflare.deploy.js
+dist-android
+android/native/build
 .output
 
 # Gatsby files
@@ -154,4 +155,3 @@ android/captures/
 android/KEYSTORE_INFO.md
 android/keystore.properties
 *.properties
-

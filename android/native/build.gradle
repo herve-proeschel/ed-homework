@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'eu.proeschel.ed.homework'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'eu.proeschel.ed.homework'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    sourceSets.main.assets.srcDir "$buildDir/generated/web"
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+def buildWeb = tasks.register('buildWeb', Exec) {
+    workingDir rootProject.projectDir.parentFile
+    commandLine System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm', 'run', 'build:android'
+}
+
+def copyWeb = tasks.register('copyWeb', Sync) {
+    dependsOn buildWeb
+    from rootProject.file('../dist-android')
+    into "$buildDir/generated/web"
+}
+
+preBuild.dependsOn copyWeb

@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:android": "vite build --mode android",
+    "android:debug": "cd android && gradlew.bat :app:assembleDebug",
+    "android:install": "cd android && gradlew.bat :app:installDebug",
+    "android:release": "cd android && gradlew.bat :app:assembleRelease",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"
