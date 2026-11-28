@@ -71,7 +71,29 @@ Le module Gradle `:app` est le module Android standard ; il utilise les sources 
 
 Le workflow GitHub Actions `github-pages.yml` construit l'APK de débogage et publie uniquement une page statique contenant le lien de téléchargement. La page ne contacte pas ÉcoleDirecte et aucune donnée de session n'y transite.
 
-Les appels ÉcoleDirecte sont limités à des routes prédéfinies en HTTPS, sans journalisation des identifiants ; les documents téléchargés sont limités à 20 Mio et enregistrés à l'emplacement choisi dans Android. L'impression utilise la boîte de dialogue Android. L'APK ne fournit ni mises à jour automatiques ni service worker.
+Les appels ÉcoleDirecte sont limités à des routes prédéfinies en HTTPS, sans journalisation des identifiants ; les documents téléchargés sont limités à 20 Mio et enregistrés à l'emplacement choisi dans Android. L'impression utilise la boîte de dialogue Android.
+
+### Mise à jour depuis GitHub Pages
+
+L'APK vérifie `update.json` sur `https://devoirs.ed.proeschel.eu/` au démarrage. Lorsqu'une version plus récente est publiée, l'application propose de la télécharger, puis ouvre l'installateur Android. Android demande toujours une confirmation pour une application installée hors du Play Store ; une installation silencieuse n'est pas autorisée pour une application ordinaire.
+
+Pour que l'installation remplace l'APK existant au lieu d'échouer avec une erreur de signature, toutes les versions doivent utiliser le même certificat. Le workflow accepte une clé persistante via les secrets GitHub suivants :
+
+* `ANDROID_KEYSTORE_BASE64` : fichier keystore encodé en Base64 ;
+* `ANDROID_KEYSTORE_PASSWORD` : mot de passe du keystore ;
+* `ANDROID_KEY_ALIAS` : alias de la clé ;
+* `ANDROID_KEY_PASSWORD` : mot de passe de la clé.
+
+Générez une clé une seule fois, conservez le fichier hors du dépôt, puis ajoutez ces quatre valeurs dans **Settings > Secrets and variables > Actions** du dépôt. Sous PowerShell, l'encodage Base64 peut être obtenu ainsi :
+
+```powershell
+keytool -genkeypair -v -keystore ed-homework-release.keystore -alias ed-homework `
+  -keyalg RSA -keysize 2048 -validity 10000
+$bytes = [IO.File]::ReadAllBytes('.\ed-homework-release.keystore')
+[Convert]::ToBase64String($bytes) | Set-Clipboard
+```
+
+Le numéro `versionCode` publié est le numéro d'exécution GitHub Actions, donc il augmente automatiquement pour chaque build du workflow. Après avoir configuré la clé, désinstallez et réinstallez une seule fois l'ancien APK s'il a été signé avec une autre clé (par exemple l'ancienne clé de débogage locale). Les installations suivantes conservent les données locales de la WebView et se font par-dessus l'application existante.
 
 ### 2. Format des requêtes ÉcoleDirecte
 
@@ -113,6 +135,15 @@ npm run android:release
 
 Le fichier généré est `android/native/build/outputs/apk/release/app-release-unsigned.apk`. Une signature de production est nécessaire avant une distribution à d'autres utilisateurs.
 
+Pour tester une mise à jour locale, construisez et installez la même variante avec le même keystore :
+
+```powershell
+npm run android:debug
+npm run android:install
+```
+
+La commande `android:install` utilise ADB et remplace l'APK sans supprimer ses données lorsque le certificat et le `versionCode` sont compatibles.
+
 ### Lancement
 
 ```bash
@@ -143,9 +174,9 @@ Le workflow GitHub Actions **Publish Android APK to GitHub Pages** se déclenche
 2. installe le SDK Android requis ;
 3. exécute les tests et le lint ;
 4. construit l'APK Android de débogage ;
-5. publie une page statique avec le lien `cahier-de-texte.apk`.
+5. publie `cahier-de-texte.apk` et `update.json` sur la page statique.
 
-Le job utilise une image Ubuntu 24.04 stable, Java 17 et les command-line tools Android 12.0 présents sur cette image. La page ne contacte pas ÉcoleDirecte et ne nécessite aucun secret de fournisseur externe. Le déploiement utilise uniquement l'environnement GitHub Pages et les permissions `pages: write` et `id-token: write`.
+Le job utilise une image Ubuntu 24.04 stable, Java 17 et les command-line tools Android 12.0 présents sur cette image. La page ne contacte pas ÉcoleDirecte et aucun secret de fournisseur externe n'est nécessaire pour relayer les requêtes. Les secrets de signature décrits ci-dessus sont nécessaires pour remplacer automatiquement une installation existante. Le déploiement utilise uniquement l'environnement GitHub Pages et les permissions `pages: write` et `id-token: write`.
 
 ## Stockage et sécurité
 

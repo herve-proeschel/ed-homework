@@ -1,13 +1,21 @@
 package eu.proeschel.ed.homework.nativeapp;
 
+import android.app.AlertDialog;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.print.PrintManager;
 import android.util.Base64;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -19,6 +27,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.provider.Settings;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -42,8 +51,13 @@ public class MainActivity extends Activity {
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String APP_URL = "https://" + APP_HOST + "/index.html";
     private static final String API_ORIGIN = "https://api.ecoledirecte.com";
+    private static final String UPDATE_HOST = "devoirs.ed.proeschel.eu";
+    private static final String UPDATE_MANIFEST_URL = "https://" + UPDATE_HOST + "/update.json";
+    private static final String APK_MIME = "application/vnd.android.package-archive";
+    private static final int MAX_UPDATE_MANIFEST = 64 * 1024;
     private static final int MAX_RESPONSE = 20 * 1024 * 1024;
     private static final int SAVE_DOCUMENT = 1;
+    private static final String TAG = "MainActivity";
     private static final Pattern ALLOWED_PATH = Pattern.compile(
         "^/v3/(login\\.awp|connexion/doubleauth\\.awp|telechargement\\.awp|"
         + "Eleves/\\d+/cahierdetexte(?:/\\d{4}-\\d{2}-\\d{2})?\\.awp|"
@@ -53,6 +67,30 @@ public class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private WebView webView;
     private byte[] pendingDocument;
+    private long updateDownloadId = -1;
+    private boolean updateReceiverRegistered;
+    private UpdateInfo pendingUpdate;
+    private boolean updateDialogVisible;
+
+    private static final class UpdateInfo {
+        private final int versionCode;
+        private final String versionName;
+        private final Uri apkUri;
+
+        private UpdateInfo(int versionCode, String versionName, Uri apkUri) {
+            this.versionCode = versionCode;
+            this.versionName = versionName;
+            this.apkUri = apkUri;
+        }
+    }
+
+    private final BroadcastReceiver updateDownloadReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            long downloadId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+            if (downloadId == updateDownloadId) handleUpdateDownload(downloadId);
+        }
+    };
 
     @Override
     public void onCreate(Bundle state) {
@@ -119,11 +157,200 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl(APP_URL);
+        checkForUpdate();
     }
 
     private static WebResourceResponse emptyResponse(int status, String reason) {
         return new WebResourceResponse("text/plain", "UTF-8", status, reason,
             new HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
+    }
+
+    private void checkForUpdate() {
+        executor.execute(() -> {
+            try {
+                UpdateInfo update = parseUpdateManifest(fetchUpdateManifest());
+                if (update != null) {
+                    runOnUiThread(() -> showUpdateDialog(update));
+                }
+            } catch (IOException | JSONException | java.net.URISyntaxException
+                     | PackageManager.NameNotFoundException error) {
+                Log.w(TAG, "Update check failed.", error);
+            }
+        });
+    }
+
+    private JSONObject fetchUpdateManifest() throws IOException, JSONException {
+        String url = UPDATE_MANIFEST_URL + "?t=" + System.currentTimeMillis();
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(10000);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Cache-Control", "no-cache, no-store");
+        try {
+            int status = connection.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw new IOException("Unexpected update manifest status: " + status);
+            }
+            try (InputStream input = connection.getInputStream()) {
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (bytes.size() + count > MAX_UPDATE_MANIFEST) {
+                        throw new IOException("Update manifest is too large.");
+                    }
+                    bytes.write(buffer, 0, count);
+                }
+                return new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private UpdateInfo parseUpdateManifest(JSONObject manifest)
+        throws JSONException, java.net.URISyntaxException, PackageManager.NameNotFoundException {
+        if (!getPackageName().equals(manifest.getString("packageName"))) return null;
+        int versionCode = manifest.getInt("versionCode");
+        if (versionCode <= getInstalledVersionCode()) return null;
+
+        URI manifestUri = new URI(UPDATE_MANIFEST_URL);
+        URI apkUri = manifestUri.resolve(new URI(manifest.getString("apkUrl")));
+        if (!"https".equalsIgnoreCase(apkUri.getScheme())
+            || !UPDATE_HOST.equalsIgnoreCase(apkUri.getHost())
+            || apkUri.getRawUserInfo() != null
+            || apkUri.getRawFragment() != null
+            || !"/cahier-de-texte.apk".equals(apkUri.getPath())) {
+            throw new java.net.URISyntaxException(apkUri.toString(), "Invalid update APK URL");
+        }
+        String versionName = manifest.optString("versionName", Integer.toString(versionCode));
+        return new UpdateInfo(versionCode, versionName, Uri.parse(apkUri.toString()));
+    }
+
+    private int getInstalledVersionCode() throws PackageManager.NameNotFoundException {
+        PackageInfo packageInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            return (int) packageInfo.getLongVersionCode();
+        }
+        return packageInfo.versionCode;
+    }
+
+    private void showUpdateDialog(UpdateInfo update) {
+        if (updateDialogVisible || updateDownloadId != -1 || isFinishing() || isDestroyed()) return;
+        updateDialogVisible = true;
+        new AlertDialog.Builder(this)
+            .setTitle("Mise à jour disponible")
+            .setMessage("La version " + update.versionName + " est disponible.")
+            .setNegativeButton("Plus tard", null)
+            .setPositiveButton("Mettre à jour", (dialog, which) -> startUpdate(update))
+            .setOnDismissListener(dialog -> updateDialogVisible = false)
+            .show();
+    }
+
+    private void startUpdate(UpdateInfo update) {
+        if (!canInstallPackages()) {
+            pendingUpdate = update;
+            Toast.makeText(this, "Autorisez l'installation d'applications depuis cette source.", Toast.LENGTH_LONG)
+                .show();
+            try {
+                Intent settings = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+                startActivity(settings);
+            } catch (ActivityNotFoundException error) {
+                pendingUpdate = null;
+                Toast.makeText(this, "Impossible d'ouvrir les réglages d'installation.", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        enqueueUpdate(update);
+    }
+
+    private boolean canInstallPackages() {
+        return android.os.Build.VERSION.SDK_INT < 26
+            || getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void enqueueUpdate(UpdateInfo update) {
+        if (updateDownloadId != -1) return;
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (manager == null) {
+            Toast.makeText(this, "Le téléchargement des mises à jour est indisponible.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            registerUpdateReceiver();
+            DownloadManager.Request request = new DownloadManager.Request(update.apkUri)
+                .setTitle("Mise à jour du Cahier de Texte")
+                .setDescription("Téléchargement de la version " + update.versionName)
+                .setMimeType(APK_MIME)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false);
+            request.setDestinationInExternalFilesDir(
+                this, Environment.DIRECTORY_DOWNLOADS, "cahier-de-texte-" + update.versionCode + ".apk");
+            updateDownloadId = manager.enqueue(request);
+            pendingUpdate = null;
+            Toast.makeText(this, "Téléchargement de la mise à jour démarré.", Toast.LENGTH_SHORT).show();
+        } catch (IllegalArgumentException | SecurityException | IllegalStateException error) {
+            unregisterUpdateReceiver();
+            Toast.makeText(this, "Impossible de télécharger la mise à jour.", Toast.LENGTH_LONG).show();
+            Log.w(TAG, "Update download failed.", error);
+        }
+    }
+
+    private void registerUpdateReceiver() {
+        if (updateReceiverRegistered) return;
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(updateDownloadReceiver, filter, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(updateDownloadReceiver, filter);
+        }
+        updateReceiverRegistered = true;
+    }
+
+    private void unregisterUpdateReceiver() {
+        if (!updateReceiverRegistered) return;
+        unregisterReceiver(updateDownloadReceiver);
+        updateReceiverRegistered = false;
+    }
+
+    private void handleUpdateDownload(long downloadId) {
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        Uri apkUri = null;
+        int status = DownloadManager.STATUS_FAILED;
+        if (manager != null) {
+            try (android.database.Cursor cursor = manager.query(
+                new DownloadManager.Query().setFilterById(downloadId))) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        apkUri = manager.getUriForDownloadedFile(downloadId);
+                    }
+                }
+            }
+        }
+        updateDownloadId = -1;
+        unregisterUpdateReceiver();
+        if (status != DownloadManager.STATUS_SUCCESSFUL || apkUri == null) {
+            Toast.makeText(this, "Le téléchargement de la mise à jour a échoué.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        installDownloadedApk(apkUri);
+    }
+
+    private void installDownloadedApk(Uri apkUri) {
+        Intent installer = new Intent(Intent.ACTION_VIEW);
+        installer.setDataAndType(apkUri, APK_MIME);
+        installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(installer);
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, "Aucun installateur APK disponible.", Toast.LENGTH_LONG).show();
+            Log.w(TAG, "APK installer unavailable.", error);
+        }
     }
 
     private final class NativeBridge {
@@ -258,6 +485,16 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingUpdate != null && canInstallPackages()) {
+            UpdateInfo update = pendingUpdate;
+            pendingUpdate = null;
+            enqueueUpdate(update);
+        }
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != SAVE_DOCUMENT) return;
@@ -278,6 +515,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterUpdateReceiver();
         executor.shutdownNow();
         webView.removeJavascriptInterface("AndroidNative");
         webView.destroy();

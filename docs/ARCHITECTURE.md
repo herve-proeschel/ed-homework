@@ -30,7 +30,7 @@ flowchart LR
 | Transport natif | Envoyer les requêtes autorisées directement depuis Android et renvoyer les réponses au JavaScript. |
 | `sessionStorage` | Conserver la session active, le profil sélectionné, la liste des élèves et le nom affiché. |
 | `localStorage` | Conserver l'identifiant saisi et la validation FA retournée par le parcours 2FA. |
-| GitHub Pages | Héberger la page statique et l'APK de débogage publié par GitHub Actions. |
+| GitHub Pages | Héberger la page statique, `update.json` et l'APK de débogage publié par GitHub Actions. |
 | ÉcoleDirecte | Authentifier l'utilisateur et fournir les comptes, le cahier de texte et ses détails. |
 
 La page GitHub Pages ne transmet aucune requête à ÉcoleDirecte. Les tokens,
@@ -152,6 +152,12 @@ Le build debug produit
 produit `android/native/build/outputs/apk/release/app-release-unsigned.apk`;
 il doit être signé avant une distribution durable.
 
+Au démarrage, l'activité native vérifie `https://devoirs.ed.proeschel.eu/update.json`.
+Une version plus récente est téléchargée avec `DownloadManager`, puis
+l'installateur Android est ouvert avec une confirmation utilisateur. Les APK
+doivent conserver le même certificat et augmenter leur `versionCode`; le
+workflow utilise le numéro d'exécution GitHub comme version.
+
 ### GitHub Pages
 
 Le workflow `.github/workflows/github-pages.yml` :
@@ -160,12 +166,17 @@ Le workflow `.github/workflows/github-pages.yml` :
 2. utilise les command-line tools Android 12.0 présents sur l'image et installe les plateformes requises ;
 3. exécute les tests et le lint ;
 4. construit l'APK Android debug avec Gradle ;
-5. copie `pages/index.html`, `pages/app-icon.svg` et l'APK dans `site/` ;
+5. copie `pages/index.html`, `pages/app-icon.svg`, `update.json` et l'APK dans `site/` ;
 6. publie `site/` avec GitHub Pages.
 
 Les fichiers publiés sont `site/index.html`, `site/app-icon.svg`,
-`site/cahier-de-texte.apk` et `site/.nojekyll`. Le workflow ne nécessite
-aucun secret ou service externe pour relayer les requêtes ÉcoleDirecte.
+`site/cahier-de-texte.apk`, `site/update.json` et `site/.nojekyll`. Pour
+permettre les mises à jour par-dessus une installation existante, la signature
+persistante est fournie par les secrets GitHub `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`.
+Le workflow conserve un build debug non signé par cette clé si ces secrets ne
+sont pas configurés ; dans ce cas, une réinstallation complète peut être
+nécessaire lorsque la clé de débogage change.
 
 ## 6. Vérification avant publication
 
@@ -173,7 +184,9 @@ aucun secret ou service externe pour relayer les requêtes ÉcoleDirecte.
 - [ ] `npm test` passe.
 - [ ] `npm run android:debug` génère l'APK.
 - [ ] L'APK s'installe sur un appareil Android 6.0 ou ultérieur.
+- [ ] Les quatre secrets de signature persistante sont configurés dans GitHub.
 - [ ] La connexion standard et le parcours MFA fonctionnent avec un compte de test.
 - [ ] La sélection d'un élève, les devoirs, les documents et l'impression fonctionnent.
 - [ ] La page GitHub Pages contient un lien vers `cahier-de-texte.apk`.
+- [ ] `update.json` contient un `versionCode` supérieur à celui de l'APK installé.
 - [ ] L'APK release est signé avant distribution.
