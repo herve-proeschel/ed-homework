@@ -156,11 +156,11 @@ il doit être signé avant une distribution durable.
 
 Le workflow `.github/workflows/github-pages.yml` :
 
-1. installe Node.js et Java 17 ;
-2. installe les plateformes et outils Android requis ;
+1. installe Node.js et Java 17 sur Ubuntu 24.04 ;
+2. utilise les command-line tools Android 12.0 présents sur l'image et installe les plateformes requises ;
 3. exécute les tests et le lint ;
 4. construit l'APK Android debug avec Gradle ;
-5. copie `pages/index.html`, `public/app-icon.svg` et l'APK dans `site/` ;
+5. copie `pages/index.html`, `pages/app-icon.svg` et l'APK dans `site/` ;
 6. publie `site/` avec GitHub Pages.
 
 Les fichiers publiés sont `site/index.html`, `site/app-icon.svg`,

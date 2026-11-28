@@ -145,7 +145,7 @@ Le workflow GitHub Actions **Publish Android APK to GitHub Pages** se déclenche
 4. construit l'APK Android de débogage ;
 5. publie une page statique avec le lien `cahier-de-texte.apk`.
 
-La page ne contacte pas ÉcoleDirecte et ne nécessite aucun secret de fournisseur externe. Le déploiement utilise uniquement l'environnement GitHub Pages et les permissions `pages: write` et `id-token: write`.
+Le job utilise une image Ubuntu 24.04 stable, Java 17 et les command-line tools Android 12.0 présents sur cette image. La page ne contacte pas ÉcoleDirecte et ne nécessite aucun secret de fournisseur externe. Le déploiement utilise uniquement l'environnement GitHub Pages et les permissions `pages: write` et `id-token: write`.
 
 ## Stockage et sécurité
 
