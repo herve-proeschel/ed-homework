@@ -69,6 +69,8 @@ L'APK Android standard embarque l'interface et contacte directement l'API depuis
 
 Le module Gradle `:app` est le module Android standard ; il utilise les sources natives de `android/native` et construit automatiquement l'interface web en mode `android`. Le build de débogage utilise l'identifiant `eu.proeschel.ed.homework.debug`, ce qui permet de l'installer à côté d'une version de production.
 
+Le thème Android conserve les barres d'état et de navigation visibles sur les appareils récents. Il utilise l'opt-out edge-to-edge disponible pour les applications ciblant le SDK 35 et applique aussi les insets de fenêtre à la WebView, afin que le contenu ne passe pas sous la caméra ou les barres système.
+
 Le workflow GitHub Actions `github-pages.yml` construit l'APK de débogage et publie uniquement une page statique contenant le lien de téléchargement. La page ne contacte pas ÉcoleDirecte et aucune donnée de session n'y transite.
 
 Les appels ÉcoleDirecte sont limités à des routes prédéfinies en HTTPS, sans journalisation des identifiants ; les documents téléchargés sont limités à 20 Mio et enregistrés à l'emplacement choisi dans Android. L'impression utilise la boîte de dialogue Android.
