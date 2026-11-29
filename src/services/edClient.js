@@ -19,18 +19,6 @@ export function decodeBase64Utf8(str) {
   }
 }
 
-export function formatDateFrench(dateStr) {
-  const parts = dateStr.split('-');
-  if (parts.length !== 3) return dateStr;
-  const d = new Date(parts[0], parts[1] - 1, parts[2]);
-  return d.toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
 // response.json() ne peut être lu qu'une fois et échoue si le flux est vide/incomplet
 async function parseJsonResponse(response) {
   const text = await response.text();
@@ -299,12 +287,4 @@ export function getEleveAccounts(data) {
   if (!data || !data.accounts) return [];
   const fromProfiles = data.accounts.flatMap((a) => (a.profile && a.profile.eleves) || []);
   return fromProfiles;
-}
-
-export function getElevePhotoSrc(eleve) {
-  const photo = (eleve.profile && eleve.profile.photo) || eleve.photo || '';
-  if (!photo) return '';
-  if (photo.startsWith('//')) return `https:${photo}`;
-  if (photo.startsWith('http') || photo.startsWith('data:')) return photo;
-  return `data:image/jpeg;base64,${photo}`;
 }
