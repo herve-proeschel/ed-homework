@@ -13,6 +13,8 @@ import {
   getHomeworkSubjectOptions,
   hasHomeworkSubjectContent,
 } from '../utils/homework';
+import AskGeminiButton from './AskGeminiButton';
+import '../styles/askGemini.css';
 
 function DocumentLinks({ documents, onOpenDocument }) {
   const links = documents
@@ -56,6 +58,7 @@ export default function HomeWorkView({
   onLoadPreviousWeek,
   onLoadHomeworkHistory,
   homeworkHistoryBusy = false,
+  studentLevel = 'collège',
 }) {
   const viewRef = useRef(null);
   const touchStartRef = useRef(null);
@@ -191,10 +194,20 @@ export default function HomeWorkView({
                 return (
                   <div className="subject-box" key={`${m.matiere}-${idx}`}>
                     <div className="subject-header">
-                      <span className="subject-title">{m.matiere || 'Matière'}</span>
-                      <span className="subject-meta">
-                        {dateDonne} {aFaire?.interrogation && <span className="badge-eval">Contrôle</span>}
-                      </span>
+                      <div className="subject-header-left">
+                        <span className="subject-title">{m.matiere || 'Matière'}</span>
+                        <span className="subject-meta">
+                          {dateDonne} {aFaire?.interrogation && <span className="badge-eval">Contrôle</span>}
+                        </span>
+                      </div>
+                      {(aFaireHtml || contenuDeSeanceHtml) && (
+                        <AskGeminiButton
+                          subject={m.matiere}
+                          content={aFaireHtml || contenuDeSeanceHtml}
+                          studentLevel={studentLevel}
+                          attachedFiles={documents.homework.concat(documents.session)}
+                        />
+                      )}
                     </div>
                     {aFaire && (
                       <>
