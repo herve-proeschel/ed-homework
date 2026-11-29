@@ -85,9 +85,18 @@
 #printView .subject-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
   margin-bottom: 4px;
   border-bottom: 1px dashed #eee;
   padding-bottom: 4px;
+}
+
+#printView .subject-header-left {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
 }
 
 #printView .subject-title {
