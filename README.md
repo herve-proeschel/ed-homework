@@ -26,6 +26,7 @@ Elle permet de se connecter à la plateforme **ÉcoleDirecte** (compte parent ou
   * Affichage vertical par jour dans l'application, sans échelle horaire répétitive.
 * **Consultation des notes :**
   * Une boîte « Moyenne générale » puis une boîte par matière ayant des notes, avec la moyenne de l'élève comparée à celle de la classe et l'écart entre les deux.
+  * Les moyennes par matière sont classées de la note la plus récemment mise à jour à la plus ancienne.
   * Liste des notes reçues par matière (date, devoir, valeur, coefficient, moyenne de classe du devoir). Les notes d'une sous-matière (Oral, Écrit) sont rattachées à la matière parente.
   * Indicateur de tendance (▲ hausse, ▬ stable, ▼ baisse) : la moyenne avec et sans les notes de la date la plus récente est comparée, avec un seuil de 0,25 point.
   * Rappel de la moyenne de la période précédente (semestre ou trimestre) lorsqu'elle existe, et onglets pour changer de période.

@@ -133,6 +133,13 @@ function buildSubjects(period, periodNotes) {
   });
 }
 
+function latestNoteDate(notes) {
+  return notes.reduce((latest, note) => {
+    const date = String(note.date || '');
+    return date > latest ? date : latest;
+  }, '');
+}
+
 function notesOfPeriod(grades, period) {
   return period.annuel ? grades.notes : grades.notes.filter((n) => n.codePeriode === period.codePeriode);
 }
@@ -152,6 +159,8 @@ export function buildGradesReport(grades, periodCode) {
     .sort((a, b) => {
       if (a.average === null) return b.average === null ? 0 : 1;
       if (b.average === null) return -1;
+      const dateOrder = latestNoteDate(b.notes).localeCompare(latestNoteDate(a.notes));
+      if (dateOrder !== 0) return dateOrder;
       return b.average - a.average;
     });
 
