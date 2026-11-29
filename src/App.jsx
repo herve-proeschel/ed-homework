@@ -11,7 +11,6 @@ import { useAppContext } from './context/appContext';
 import ScheduleView from './components/ScheduleView';
 import GradesView from './components/GradesView';
 import MessagesView from './components/MessagesView';
-import { getStudentLevelLabel } from './utils/studentLevel';
 
 const VIEW_EMPTY_MESSAGES = {
   homework: 'Téléchargez les devoirs.',
@@ -191,7 +190,6 @@ function AppContent() {
           onLoadPreviousWeek={retrievePreviousHomework}
           onLoadHomeworkHistory={retrieveHomeworkHistory}
           homeworkHistoryBusy={homeworkHistoryBusy}
-          studentLevel={getStudentLevelLabel(selectedEleve)}
         />
       )}
     </div>
